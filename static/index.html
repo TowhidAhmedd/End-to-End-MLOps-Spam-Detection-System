@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Email Spam Classifier</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3a;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --spam: #ef4444;
+      --ham: #22c55e;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 0.5rem;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 1rem;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 0.85rem 1rem;
+      resize: vertical;
+      min-height: 130px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .btn-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 0.65rem 1.4rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.18s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+    /* Result */
+    .result-box {
+      display: none;
+      margin-top: 1.25rem;
+      padding: 1.25rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .result-box.spam  { border-color: var(--spam); background: rgba(239,68,68,0.07); }
+    .result-box.ham   { border-color: var(--ham);  background: rgba(34,197,94,0.07); }
+
+    .result-label {
+      font-size: 1.6rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .result-box.spam .result-label { color: var(--spam); }
+    .result-box.ham  .result-label { color: var(--ham); }
+
+    .confidence-bar-wrap {
+      margin-top: 1rem;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .bar-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    .spam .bar-fill { background: var(--spam); }
+    .ham  .bar-fill { background: var(--ham); }
+
+    .meta-row {
+      display: flex;
+      gap: 1rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .meta-item {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .meta-item span { color: var(--text); font-weight: 600; }
+
+    /* Examples */
+    .example-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .chip {
+      padding: 0.35rem 0.8rem;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+
+    .chip.spam-chip:hover { border-color: var(--spam); color: var(--spam); }
+    .chip.ham-chip:hover  { border-color: var(--ham);  color: var(--ham); }
+
+    /* Model metrics */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .metric-cell {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+
+    .metric-cell .val {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent-hover);
+    }
+
+    .metric-cell .key {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 0.25rem;
+    }
+
+    .loader {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    .status-dot.ok  { background: var(--ham); }
+    .status-dot.err { background: var(--spam); }
+
+    footer {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: center;
+      margin-top: 1rem;
+    }
+
+    footer a { color: var(--accent-hover); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📧 Email Spam Classifier</h1>
+  <p>ML-powered detection · TF-IDF + Logistic Regression · <span id="healthBadge">checking…</span></p>
+</header>
+
+<!-- Classifier card -->
+<div class="card">
+  <h2>Classify Email</h2>
+  <textarea id="emailText" placeholder="Paste email body here…"></textarea>
+
+  <div class="btn-row">
+    <button class="btn-primary" id="classifyBtn" onclick="classify()">Classify</button>
+    <button class="btn-ghost" onclick="clearAll()">Clear</button>
+  </div>
+
+  <div class="result-box" id="resultBox">
+    <div class="result-label" id="resultLabel"></div>
+    <div class="confidence-bar-wrap">
+      <div class="bar-label">
+        <span>Spam probability</span>
+        <span id="spamPct"></span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barFill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="meta-row">
+      <div class="meta-item">Confidence: <span id="metaConf"></span></div>
+      <div class="meta-item">Time: <span id="metaTime"></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Examples -->
+<div class="card">
+  <h2>Try Examples</h2>
+  <div class="example-chips" id="chipContainer"></div>
+</div>
+
+<!-- Model metrics -->
+<div class="card">
+  <h2>Model Metrics</h2>
+  <div class="metrics-grid" id="metricsGrid">
+    <div style="color:var(--muted);font-size:0.85rem">Loading metrics…</div>
+  </div>
+</div>
+
+<footer>
+  <a href="/docs" target="_blank">API Docs (Swagger)</a> ·
+  <a href="/redoc" target="_blank">ReDoc</a> ·
+  Built with FastAPI + scikit-learn + MLflow
+</footer>
+
+<script>
+const EXAMPLES = {
+  spam: [
+    "WINNER!! You've been selected for a $1,000 gift card. Call now!",
+    "Free entry to win FA Cup Final tickets! Text FA to 87121",
+    "URGENT: Your account suspended. Verify now: bit.ly/xxxxx",
+    "Congratulations! You won a Nokia 6610. Claim at www.prize.com",
+  ],
+  ham: [
+    "Hey, are we still on for lunch tomorrow at 1pm?",
+    "Please review the attached Q3 report before Thursday's meeting.",
+    "Your Amazon order has shipped and arrives by Friday.",
+    "Don't forget — dentist appointment at 3pm today.",
+  ],
+};
+
+// Build chips
+const container = document.getElementById("chipContainer");
+EXAMPLES.spam.forEach(t => {
+  const c = document.createElement("button");
+  c.className = "chip spam-chip";
+  c.textContent = "🚨 " + t.slice(0, 40) + "…";
+  c.onclick = () => { document.getElementById("emailText").value = t; };
+  container.appendChild(c);
+});
+EXAMPLES.ham.forEach(t => {
+  const c = document.createElement("button");
+  c.className = "chip ham-chip";
+  c.textContent = "✅ " + t.slice(0, 40) + "…";
+  c.onclick = () => { document.getElementById("emailText").value = t; };
+  container.appendChild(c);
+});
+
+// Health check
+async function checkHealth() {
+  const badge = document.getElementById("healthBadge");
+  try {
+    const r = await fetch("/health");
+    const d = await r.json();
+    const dot = `<span class="status-dot ${d.model_loaded ? 'ok' : 'err'}"></span>`;
+    badge.innerHTML = dot + (d.model_loaded ? "Model ready" : "Model not loaded");
+  } catch {
+    badge.innerHTML = `<span class="status-dot err"></span>API offline`;
+  }
+}
+
+// Load metrics
+async function loadMetrics() {
+  const grid = document.getElementById("metricsGrid");
+  try {
+    const r = await fetch("/metrics");
+    if (!r.ok) { grid.innerHTML = `<span style="color:var(--muted);font-size:.85rem">Train the model to see metrics.</span>`; return; }
+    const d = await r.json();
+    const keys = ["accuracy","precision","recall","f1","roc_auc"];
+    grid.innerHTML = keys.filter(k => d[k] !== undefined).map(k => `
+      <div class="metric-cell">
+        <div class="val">${(d[k]*100).toFixed(1)}%</div>
+        <div class="key">${k.replace("_"," ")}</div>
+      </div>`).join("");
+  } catch {
+    grid.innerHTML = `<span style="color:var(--muted);font-size:.85rem">Could not load metrics.</span>`;
+  }
+}
+
+async function classify() {
+  const text = document.getElementById("emailText").value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById("classifyBtn");
+  btn.innerHTML = `<span class="loader"></span>Classifying…`;
+  btn.disabled = true;
+
+  const box = document.getElementById("resultBox");
+  box.style.display = "none";
+
+  try {
+    const res = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "API error");
+
+    const p = data.prediction;
+    box.className = `result-box ${p.label}`;
+    document.getElementById("resultLabel").innerHTML =
+      p.is_spam ? "🚨 SPAM" : "✅ HAM (Legitimate)";
+    document.getElementById("spamPct").textContent = (p.spam_probability * 100).toFixed(1) + "%";
+    document.getElementById("barFill").style.width = (p.spam_probability * 100) + "%";
+    document.getElementById("metaConf").textContent = (p.confidence * 100).toFixed(1) + "%";
+    document.getElementById("metaTime").textContent = data.processing_time_ms + " ms";
+    box.style.display = "block";
+  } catch (e) {
+    alert("Error: " + e.message);
+  } finally {
+    btn.innerHTML = "Classify";
+    btn.disabled = false;
+  }
+}
+
+function clearAll() {
+  document.getElementById("emailText").value = "";
+  document.getElementById("resultBox").style.display = "none";
+}
+
+document.getElementById("emailText").addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === "Enter") classify();
+});
+
+checkHealth();
+loadMetrics();
+</script>
+</body>
+</html>

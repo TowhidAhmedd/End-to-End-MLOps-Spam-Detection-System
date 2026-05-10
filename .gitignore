@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+env/
+
+# Data (don't commit raw dataset)
+data/spam.csv
+data/*.zip
+
+# MLflow runs (large, don't commit)
+mlruns/
+
+# Trained model (commit only if small; prefer artifact storage)
+# models/spam_classifier.joblib
+
+# Test artifacts
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,23 @@
+# render.yaml — Render deployment configuration
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: spam-classifier
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free                         # Free tier on Render
+    region: oregon
+
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: MODEL_PATH
+        value: /app/models/spam_classifier.joblib
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
+    healthCheckPath: /health
+
+    # Render free tier spins down after 15min idle; this is expected behavior.
+    # Upgrade to 'starter' plan ($7/mo) to avoid cold starts.
